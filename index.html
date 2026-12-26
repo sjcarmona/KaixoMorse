@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="eu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kaixo Morse</title>
+<meta name="theme-color" content="#0d1424">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root { --night:#0d1424; --raised:#1c263b; --line:#33415e; --text:#eef1f7; --dim:#a4b0c8; --lamp:#ffc74d; --sent:#5c451a; --alarm:#d13a33; --radar:#3fd6c0; color-scheme:dark; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+html, body { height:100%; margin:0; }
+body { background:var(--night); color:var(--text); font:17px/1.4 system-ui, sans-serif; overflow:hidden; }
+button, input, select, textarea { font:inherit; color:inherit; }
+button { cursor:pointer; border:0; border-radius:12px; background:var(--raised); padding:10px 16px; min-height:44px; touch-action:manipulation; }
+button:disabled { opacity:.45; cursor:default; }
+:focus-visible { outline:3px solid var(--lamp); outline-offset:2px; }
+.primary { background:var(--lamp); color:var(--night); font-weight:600; }
+.danger { background:var(--alarm); color:#fff; }
+.dim { color:var(--dim); font-size:.85rem; }
+#app { height:100dvh; max-width:640px; margin:0 auto; display:flex; flex-direction:column; padding-bottom:env(safe-area-inset-bottom); }
+header { display:flex; align-items:center; justify-content:space-between; padding:calc(8px + env(safe-area-inset-top)) 12px 8px; }
+h1 { font-size:clamp(1rem, 4.4vw, 1.3rem); line-height:1.15; margin:0 4px; min-width:0; }
+h1 span { color:var(--lamp); font-size:.84em; font-weight:500; white-space:nowrap; }
+.tools { flex:none; display:flex; gap:8px; }
+.tools button { width:44px; padding:0; font-size:1.25rem; line-height:1; }
+#help { font-weight:700; }
+#helpSheet h3 { margin:0 0 .3em; font-size:1rem; color:var(--lamp); }
+#helpSheet ol, #helpSheet ul { margin:0; padding-left:1.3em; }
+#helpSheet a { color:var(--lamp); display:inline-block; padding:8px 0; overflow-wrap:anywhere; }
+#helpSheet h4 { margin:.7em 0 .2em; font-size:1rem; }
+#helpSheet p { margin:.3em 0 0; }
+
+/* Receiver mode takes the whole screen. */
+.watching > header, .watching > #log, .watching > #composer { display:none; }
+#camera { flex:1; min-height:0; display:flex; flex-direction:column; background:var(--raised); }
+#view { position:relative; flex:1; min-height:120px; overflow:hidden; background:#000; }
+#view video { width:100%; height:100%; object-fit:cover; display:block; }
+/* Blurs everything outside the target; app.js cuts the round hole. The app reads the sharp picture underneath. */
+#blur { position:absolute; inset:0; background:#0d142466; -webkit-backdrop-filter:blur(9px); backdrop-filter:blur(9px); pointer-events:none; }
+#target { position:absolute; width:var(--side, 200px); height:var(--side, 200px); left:50%; top:50%; transform:translate(-50%,-50%); pointer-events:none; color:#fff; }
+#target svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; filter:drop-shadow(0 0 2px #000c); }
+#target.lit { color:var(--lamp); }
+#target.lit .ring { stroke-width:5; }
+#spot { position:absolute; width:34px; height:34px; margin:-17px; border:2px solid var(--lamp); border-radius:50%; }
+#cameraBar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:calc(8px + env(safe-area-inset-top)) 10px 10px 16px; }
+#cameraBar h2 { margin:0; font-size:1.25rem; line-height:1.2; color:var(--radar); }
+/* Small label to the left of the letters while a message comes in. */
+#signal { flex:none; display:flex; align-items:center; gap:6px; max-width:92px; color:var(--radar); font-size:.75rem; font-weight:600; line-height:1.15; }
+#signal::before { content:""; flex:none; width:9px; height:9px; border-radius:50%; background:#ff5a4f; animation:blink 1s steps(2, jump-none) infinite; }
+#signal.done::before { background:none; content:"✓"; width:auto; height:auto; font-size:1rem; animation:none; }
+/* A blinking dot where the next letter will appear. */
+.ready #caption::after { content:""; display:inline-block; width:.5em; height:.5em; margin-left:.25em; border-radius:50%; background:var(--lamp); vertical-align:.08em; animation:blink 1s steps(2, jump-none) infinite; }
+@keyframes blink { from { opacity:1; } to { opacity:0; } }
+@media (prefers-reduced-motion:reduce) { #signal::before, .ready #caption::after { animation:none; } }
+#closeCamera { background:#0006; border-radius:50%; width:44px; padding:0; font-size:1.2rem; flex:none; }
+/* Only the letters being received go here; instructions are in #hint, above the picture. */
+#incoming { display:flex; align-items:center; gap:10px; margin:10px 12px 0; padding:8px 12px; min-height:84px; border-radius:12px; background:#0006; }
+#caption { flex:1; min-width:0; max-height:min(26dvh, 170px); overflow-y:auto; overflow-wrap:anywhere; color:var(--lamp); font:600 1.7rem/1.25 ui-monospace, monospace; }
+.row { display:flex; align-items:center; gap:12px; padding:8px 14px 12px; }
+.row label { display:flex; align-items:center; gap:10px; flex:1; }
+input[type=range] { flex:1; min-width:0; accent-color:var(--lamp); height:32px; }
+
+#log { flex:1 1 0; min-height:0; overflow-y:auto; margin:0 12px; border-radius:16px; background:#0008; padding:10px; display:flex; flex-direction:column; gap:8px; }
+#empty { margin:auto; text-align:center; max-width:34ch; }
+#empty p { color:var(--dim); margin:.3em 0 0; font-size:.95rem; }
+.bubble { flex:none; max-width:82%; align-self:flex-start; background:var(--raised); border-radius:16px; overflow-wrap:anywhere; }
+.bubble.mine { align-self:flex-end; background:var(--sent); }
+.bubble summary { list-style:none; padding:9px 14px; cursor:pointer; border-radius:16px; }
+.bubble summary::-webkit-details-marker { display:none; }
+.bubble small { display:block; color:#c9d0de; font-size:.75rem; }
+.bubble div { display:flex; flex-wrap:wrap; gap:6px; padding:0 10px 10px; }
+.bubble button { background:#0005; font-size:.85rem; padding:6px 12px; }
+
+#composer { padding:8px 12px 12px; display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+#receive { display:flex; align-items:center; justify-content:center; gap:16px; min-height:88px; border-radius:20px; background:var(--radar); color:#06231f; font-size:1.3rem; font-weight:700; line-height:1.2; text-align:left; }
+#receive svg { width:60px; height:60px; flex:none; }
+#receive .sweep { transform-origin:32px 32px; animation:sweep 4s linear infinite; }
+@keyframes sweep { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { #receive .sweep { animation:none; } }
+#quickTitle { margin:4px 2px -4px; }
+/* Ready-made messages: large buttons that fill the width; they scroll if there are many. */
+#quick { display:flex; flex-wrap:wrap; gap:10px; max-height:max(64px, min(36dvh, 100dvh - 430px)); overflow-y:auto; margin:0 -3px; padding:3px; }
+#quick button { flex:1 1 auto; min-height:54px; padding:8px 18px; border:1px solid var(--line); border-radius:16px; font-size:1.1rem; }
+#form { display:flex; align-items:flex-end; gap:8px; margin:0; }
+#draft { flex:1; min-width:0; resize:none; background:var(--raised); border:1px solid var(--line); border-radius:20px; padding:14px 18px; font-size:1.1rem; max-height:120px; }
+#send { min-height:58px; border-radius:20px; padding:10px 22px; font-size:1.1rem; }
+#estimate { display:flex; justify-content:space-between; gap:12px; padding:0 14px; font-variant-numeric:tabular-nums; }
+#estimate span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+dialog { border:0; padding:0; color:var(--text); background:var(--night); width:100%; max-width:560px; max-height:100dvh; margin:auto; border-radius:18px; }
+dialog::backdrop { background:#000a; }
+.sheet { padding:20px 20px calc(20px + env(safe-area-inset-bottom)); display:grid; gap:18px; }
+.sheet > * { margin:0; }
+.sheet:focus { outline:none; }
+.sheet h2 { font-size:1.3rem; } .sheet p { max-width:60ch; }
+.field { display:flex; justify-content:space-between; align-items:center; gap:14px; }
+.field span { flex:1; }
+select { background:var(--raised); border:1px solid var(--line); border-radius:10px; padding:9px 12px; min-height:44px; max-width:60%; }
+.card { background:var(--raised); border-radius:14px; padding:14px; }
+#letters { display:grid; grid-template-columns:repeat(auto-fill,minmax(84px,1fr)); gap:8px; margin-top:12px; }
+#letters div { background:var(--raised); border-radius:10px; text-align:center; padding:8px 4px; }
+#letters b { display:block; font-size:1.2rem; }
+#letters i { display:inline-block; height:6px; width:6px; margin:0 2px; border-radius:3px; background:var(--lamp); }
+#letters i.dash { width:16px; }
+details > summary { cursor:pointer; }
+#welcome ol { padding-left:1.3em; } #welcome li { margin:.5em 0; }
+#tagline { color:var(--lamp); font-size:1.15rem; }
+/* Full-screen view while sending. With the flashlight it shows what is being sent. Without it the
+   screen IS the light: nothing else may be visible, because a distant camera would see it as light. */
+#flash { width:100vw; height:100dvh; max-width:none; max-height:none; border-radius:0; background:#000; --d:min(24px, 4.8vw); }
+#flash.lit { background:#fff; }
+#flash.torch { background:var(--night); }
+#flash:not(.torch) #now { display:none; }
+#now { height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(16px, 4dvh, 36px); padding:24px 16px calc(96px + env(safe-area-inset-bottom)); }
+#nowTitle { font-size:1.05rem; }
+#nowSign { display:grid; place-items:center; width:min(58vw, 34dvh, 280px); aspect-ratio:1; border-radius:50%; border:6px solid transparent; font-size:min(38vw, 22dvh, 180px); font-weight:800; line-height:1; }
+#nowSign.word { font-size:min(11vw, 7dvh, 46px); }
+#nowSign { border-color:var(--line); }
+.lit #nowSign { border-color:var(--lamp); background:var(--lamp); color:var(--night); }
+#nowCode { display:flex; gap:calc(var(--d) * .6); min-height:var(--d); }
+#nowCode i { width:var(--d); height:var(--d); border-radius:var(--d); background:currentColor; opacity:.28; }
+#nowCode i.dash { width:calc(var(--d) * 3); }
+#nowCode i.sent { opacity:1; }
+#nowCode i.sent { background:var(--lamp); }
+#nowText { width:100%; display:grid; grid-template-columns:1fr auto 1fr; font:600 1.3rem/1.4 ui-monospace, monospace; white-space:pre; }
+#nowText span { overflow:hidden; opacity:.6; }
+#nowText span:first-child { display:flex; justify-content:flex-end; }
+#nowText b { min-width:1ch; border-bottom:3px solid currentColor; }
+#nowText b { color:var(--lamp); }
+#nowBar { width:min(80%, 340px); height:6px; border-radius:3px; background:#6664; }
+#nowBar div { height:100%; width:0; border-radius:3px; background:currentColor; }
+#nowBar div { background:var(--lamp); }
+#flash .stop { position:absolute; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translateX(-50%); min-width:150px; min-height:52px; background:#161616; color:#000; font-size:1.1rem; }
+#flash.lit .stop { background:#777; color:#fff; }
+#flash.torch .stop { background:var(--alarm); color:#fff; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Kaixo Morse <span>– whatsappa offline</span></h1>
+    <div class="tools">
+      <button id="help" data-label="help"><span aria-hidden="true">?</span></button>
+      <button id="settings" data-label="settings"><span aria-hidden="true">⚙︎</span></button>
+    </div>
+  </header>
+
+  <section id="camera" hidden>
+    <div id="cameraBar">
+      <div><h2 data-t="receiverTitle"></h2><div id="hint"></div></div>
+      <button id="closeCamera" data-label="closeCamera"><span aria-hidden="true">✕</span></button>
+    </div>
+    <div id="view">
+      <video id="video" playsinline muted autoplay></video>
+      <div id="blur"></div>
+      <div id="target">
+        <svg viewBox="0 0 200 200" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+          <circle class="ring" cx="100" cy="100" r="98" stroke-width="3"/>
+          <circle cx="100" cy="100" r="50" opacity=".55"/>
+          <path d="M100 2V84 M100 116V198 M2 100H84 M116 100H198"/>
+          <path d="M94 26H106 M94 74H106 M94 126H106 M94 174H106 M26 94V106 M74 94V106 M126 94V106 M174 94V106" opacity=".8"/>
+          <circle cx="100" cy="100" r="2.5" fill="currentColor" stroke="none"/>
+        </svg>
+        <div id="spot" hidden></div>
+      </div>
+    </div>
+    <div id="incoming"><span id="signal" hidden></span><div id="caption"></div></div>
+    <div class="row">
+      <label><span data-t="zoom"></span><input id="zoom" type="range" min="1" max="6" step="0.1" value="1"></label>
+      <button id="readjust" data-t="readjust"></button>
+    </div>
+  </section>
+
+  <main id="log" aria-live="polite"></main>
+
+  <section id="composer">
+    <button id="receive">
+      <svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3">
+        <circle cx="32" cy="32" r="29"/><circle cx="32" cy="32" r="18.5" stroke-width="2" opacity=".6"/><circle cx="32" cy="32" r="8" stroke-width="2" opacity=".6"/>
+        <g class="sweep"><path d="M32 32 V3 A29 29 0 0 1 57.1 17.5 Z" fill="currentColor" stroke="none" opacity=".35" transform="rotate(-60 32 32)"/><path d="M32 32 V3" stroke-linecap="round"/></g>
+        <circle cx="45" cy="40" r="4" fill="currentColor" stroke="none"/><circle cx="20" cy="22" r="2.6" fill="currentColor" stroke="none"/>
+      </svg>
+      <span data-t="receive"></span>
+    </button>
+    <div id="quickTitle" class="dim" data-t="quickTitle"></div>
+    <div id="quick"></div>
+    <form id="form">
+      <textarea id="draft" rows="1" maxlength="200" enterkeyhint="send" data-label="placeholder"></textarea>
+      <button id="send" class="primary" data-t="send"></button>
+    </form>
+    <div id="estimate" class="dim" hidden><span></span><span></span></div>
+  </section>
+
+</div>
+
+<dialog id="settingsSheet"><div class="sheet">
+  <h2 data-t="settings"></h2>
+  <label class="field"><span data-t="language"></span><select class="language"></select></label>
+  <label class="field"><span data-t="sendWith"></span><select id="source">
+    <option value="torch" data-t="torch"></option><option value="screen" data-t="screen"></option></select></label>
+  <p class="dim" data-t="torchHelp"></p>
+  <label class="field"><span data-t="speed"></span><select id="speed">
+    <option value="0.3" data-t="slow"></option><option value="0.2" data-t="normal"></option><option value="0.12" data-t="fast"></option></select></label>
+  <p class="dim" data-t="speedHelp"></p>
+  <strong class="offline"></strong>
+  <details><summary data-t="alphabet"></summary><div id="letters"></div></details>
+  <button id="clear" style="color:#ff8a80" data-t="clear"></button>
+  <p class="dim" data-t="safety"></p>
+  <button class="primary close" data-t="done"></button>
+</div></dialog>
+
+<dialog id="helpSheet"><div class="sheet" tabindex="-1" autofocus>
+  <h2 data-t="help"></h2>
+  <section><h3 data-t="helpWhy"></h3><p data-t="helpWhyText"></p></section>
+  <section><h3 data-t="helpSend"></h3><ol data-list="helpSendSteps"></ol></section>
+  <section><h3 data-t="helpReceive"></h3><ol data-list="helpReceiveSteps"></ol></section>
+  <section><h3 data-t="helpOffline"></h3><strong class="offline"></strong>
+    <h4>iPhone</h4><ol data-list="helpIphoneSteps"></ol>
+    <h4>Android</h4><ol data-list="helpAndroidSteps"></ol>
+    <p class="dim" data-t="helpKeep"></p></section>
+  <section><h3 data-t="helpTrouble"></h3><ul data-list="helpTroubleSteps"></ul></section>
+  <section><h3 data-t="helpContact"></h3><p data-t="helpContactText"></p>
+    <a href="mailto:javierelcello@gmail.com?subject=Kaixo%20Morse">javierelcello@gmail.com</a></section>
+  <button class="primary close" data-t="close"></button>
+</div></dialog>
+
+<dialog id="welcome"><div class="sheet">
+  <select class="language" data-label="language" style="justify-self:end"></select>
+  <h2 style="font-size:2rem">Kaixo Morse</h2>
+  <p id="tagline" data-t="tagline"></p>
+  <ol><li data-t="step1"></li><li data-t="step2"></li><li data-t="step3"></li></ol>
+  <div class="card"><strong class="offline"></strong><p class="dim" data-t="install" style="margin:.4em 0 0"></p></div>
+  <p class="card dim" data-t="safety"></p>
+  <button class="primary close" data-t="begin"></button>
+</div></dialog>
+
+<dialog id="notice"><div class="sheet"><p></p><button class="primary close" data-t="understood"></button></div></dialog>
+<dialog id="confirm"><div class="sheet"><h2 data-t="clear"></h2>
+  <button id="confirmClear" class="danger" data-t="delete"></button><button class="close" data-t="cancel"></button></div></dialog>
+<dialog id="flash">
+  <div id="now">
+    <div id="nowTitle" data-t="sending"></div>
+    <div id="nowSign"></div>
+    <div id="nowCode"></div>
+    <div id="nowText"><span></span><b></b><span></span></div>
+    <div id="nowBar"><div></div></div>
+  </div>
+  <button class="stop" data-t="stop"></button>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
