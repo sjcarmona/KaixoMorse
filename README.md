@@ -4,7 +4,7 @@ Send messages between two phones with no internet and no phone network. One phon
 message in Morse code with its flashlight or screen. The other reads the light with its camera and
 turns it back into text.
 
-**Try it: [kaixomorse.netlify.app](https://kaixomorse.netlify.app)** (free, no account, iPhone and Android)
+**Try it: [sjcarmona.github.io/KaixoMorse](https://sjcarmona.github.io/KaixoMorse/)** (free, no account, iPhone and Android)
 
 ## Bideoa euskaraz
 
@@ -48,7 +48,7 @@ Android. Otherwise it flashes the whole screen, which does not reach as far.
 
 Do this once, while you still have a connection:
 
-1. Open [kaixomorse.netlify.app](https://kaixomorse.netlify.app) in Safari on iPhone, or Chrome on Android.
+1. Open [sjcarmona.github.io/KaixoMorse](https://sjcarmona.github.io/KaixoMorse/) in Safari on iPhone, or Chrome on Android.
 2. Add it to the Home Screen. On iPhone: **Share > Add to Home Screen**. On Android: **⋮ > Install**.
 3. Open it from the new icon while still online, and wait for **✓ Prest internetik gabe erabiltzeko** (ready to use without internet).
 4. Turn on airplane mode and check that it opens.
